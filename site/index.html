@@ -17,48 +17,52 @@
     </header>
 
     <section class="controls" aria-label="Filters">
-      <div class="control-group control-category">
-        <label for="category-select">arXiv category</label>
-        <select id="category-select" disabled>
-          <option value="">All categories</option>
-        </select>
-      </div>
+      <div class="controls-primary">
+        <div class="control-group control-category">
+          <label for="category-select">arXiv category</label>
+          <select id="category-select" disabled>
+            <option value="">All categories</option>
+          </select>
+        </div>
 
-      <div class="control-group control-kind" id="kind-control" hidden>
-        <label for="kind-select">Package kind</label>
-        <select id="kind-select">
-          <option value="">All kinds</option>
-        </select>
-      </div>
+        <div class="control-group control-kind" id="kind-control" hidden>
+          <label for="kind-select">Package kind</label>
+          <select id="kind-select">
+            <option value="">All kinds</option>
+          </select>
+        </div>
 
-      <div class="control-group control-years">
-        <label for="start-year">Years</label>
-        <div class="year-inputs">
-          <select id="start-year" aria-label="Start year" disabled></select>
-          <span class="year-sep">–</span>
-          <select id="end-year" aria-label="End year" disabled></select>
-          <span class="year-presets">
-            <button type="button" class="link-btn" id="preset-default">2023–2025</button>
-            <button type="button" class="link-btn" id="preset-all">All</button>
-            <button type="button" class="link-btn" id="preset-latest">2025</button>
-          </span>
+        <div class="control-group control-years">
+          <div class="control-label-row">
+            <label for="start-year">Years</label>
+            <span class="year-presets">
+              <button type="button" class="link-btn" id="preset-default">2023–2025</button>
+              <button type="button" class="link-btn" id="preset-all">All</button>
+              <button type="button" class="link-btn" id="preset-latest">2025</button>
+            </span>
+          </div>
+          <div class="year-inputs">
+            <select id="start-year" aria-label="Start year" disabled></select>
+            <span class="year-sep">–</span>
+            <select id="end-year" aria-label="End year" disabled></select>
+          </div>
+        </div>
+
+        <div class="control-group control-search">
+          <label for="search-input">Search package</label>
+          <input id="search-input" type="search" placeholder="e.g. tikz, booktabs, hyperref" autocomplete="off" spellcheck="false">
         </div>
       </div>
 
-      <div class="control-group control-search">
-        <label for="search-input">Search package</label>
-        <input id="search-input" type="search" placeholder="e.g. tikz, booktabs, hyperref" autocomplete="off" spellcheck="false">
-      </div>
-
-      <div class="control-group control-mode" id="mode-control" hidden>
-        <label>Mode</label>
-        <div class="segmented" role="group" aria-label="Counting mode">
-          <button type="button" id="mode-direct" class="seg-btn active" title="Direct \usepackage and \RequirePackage declarations only">Direct</button>
-          <button type="button" id="mode-recursive" class="seg-btn" title="Include transitive TeX Live package and document-class dependencies">Recursive</button>
+      <div class="controls-secondary">
+        <div class="inline-control" id="mode-control" hidden>
+          <span class="inline-label">Mode</span>
+          <div class="segmented" role="group" aria-label="Counting mode">
+            <button type="button" id="mode-direct" class="seg-btn active" title="Direct \usepackage and \RequirePackage declarations only">Direct</button>
+            <button type="button" id="mode-recursive" class="seg-btn" title="Include transitive TeX Live package and document-class dependencies">Recursive</button>
+          </div>
         </div>
-      </div>
 
-      <div class="control-group control-checkbox">
         <label class="checkbox-label">
           <input id="exclude-bundled" type="checkbox">
           <span>Exclude bundled <code>.sty</code></span>
