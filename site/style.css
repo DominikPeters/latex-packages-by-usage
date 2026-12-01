@@ -56,7 +56,7 @@ a:hover {
 
 .header-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -77,14 +77,21 @@ a:hover {
 }
 
 .repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
-.corpus-summary {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
+.repo-link:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.github-icon {
+  flex-shrink: 0;
 }
 
 /* Controls */
@@ -115,6 +122,19 @@ a:hover {
   padding-top: 10px;
   margin-top: 10px;
   border-top: 1px solid var(--border-light);
+}
+
+.controls-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.slice-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .control-group {
@@ -264,10 +284,10 @@ input[type="search"]:focus {
   display: inline-flex;
   border: 1px solid var(--border);
   border-radius: 3px;
-  overflow: hidden;
 }
 
 .seg-btn {
+  position: relative;
   height: 26px;
   padding: 0 9px;
   border: none;
@@ -279,8 +299,13 @@ input[type="search"]:focus {
   cursor: pointer;
 }
 
+.seg-btn:first-child {
+  border-radius: 2px 0 0 2px;
+}
+
 .seg-btn:last-child {
   border-right: none;
+  border-radius: 0 2px 2px 0;
 }
 
 .seg-btn:hover {
@@ -292,6 +317,34 @@ input[type="search"]:focus {
   background: var(--bg-subtle);
   color: var(--text);
   font-weight: 600;
+}
+
+.has-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 7px);
+  width: 240px;
+  padding: 6px 8px;
+  background: #1f2328;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+  z-index: 20;
+}
+
+.has-tooltip:hover::after,
+.has-tooltip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
 }
 
 /* Trend section */
@@ -560,39 +613,34 @@ input[type="search"]:focus {
   color: var(--text);
 }
 
-.col-plot {
-  width: 38px;
-  text-align: center !important;
-}
-
-.plot-cell {
-  text-align: center;
-}
-
-.plot-dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--bg);
-  vertical-align: middle;
-}
-
 .col-rank {
   width: 64px;
   color: var(--text-muted);
 }
 
 .col-pkg {
-  min-width: 180px;
+  min-width: 220px;
 }
 
 .pkg-cell {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+}
+
+.pkg-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.plot-dot-inline {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .pkg-name {
@@ -601,16 +649,40 @@ input[type="search"]:focus {
   overflow-wrap: anywhere;
 }
 
-.ctan-link {
-  font-size: 11px;
-  color: var(--text-muted);
+.pkg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
   opacity: 0;
+}
+
+.rankings-table tbody tr:hover .pkg-actions,
+.rankings-table tbody tr:focus-within .pkg-actions {
+  opacity: 1;
+}
+
+.chart-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--accent);
   white-space: nowrap;
 }
 
-.rankings-table tbody tr:hover .ctan-link,
-.ctan-link:focus {
-  opacity: 1;
+.chart-hint-remove {
+  color: var(--text-muted);
+}
+
+.ctan-link {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ctan-link:hover {
+  color: var(--accent);
 }
 
 .col-papers {
@@ -653,8 +725,8 @@ input[type="search"]:focus {
   text-align: right;
 }
 
-.col-bundled {
-  width: 130px;
+.col-updated {
+  width: 92px;
   color: var(--text-muted);
 }
 
@@ -710,8 +782,8 @@ input[type="search"]:focus {
     display: none;
   }
 
-  .ctan-link {
-    opacity: 0.7;
+  .pkg-actions {
+    opacity: 0.75;
   }
 
   .trend-svg {

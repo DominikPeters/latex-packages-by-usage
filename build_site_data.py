@@ -256,6 +256,7 @@ def build_site_data(data_dir: Path, output_dir: Path, deps_path: Path | None = N
         "partial_year": latest_year if is_partial_latest else None,
         "manifest": manifest,
         "deps": deps_meta,
+        "package_years": deps.get("package_years", {}) if deps else {},
         "package_kinds": package_kinds,
         "eligible_all": eligible_all,
         "categories": categories_meta,

@@ -2,11 +2,13 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 import http.client
 import io
 import json
 import lzma
 from pathlib import Path
+import re
 import tarfile
 import threading
 import urllib.parse
@@ -26,8 +28,40 @@ from tex_packages import (
 DEFAULT_TLNET_URL = "https://mirror.ctan.org/systems/texlive/tlnet"
 PKG_LOAD_COMMANDS = {r"\RequirePackage", r"\RequirePackageWithOptions", r"\usepackage"}
 CLS_LOAD_COMMANDS = {r"\LoadClass", r"\LoadClassWithOptions"}
+PROVIDES_COMMANDS = {r"\ProvidesPackage", r"\ProvidesExplPackage", r"\ProvidesFile", r"\ProvidesClass"}
 TEX_SUBDIRS = ("/latex/", "/generic/", "/lualatex/", "/xelatex/")
+DATE_RE = re.compile(r"\b(19[89]\d|20[0-3]\d)[/-](?:0?\d|1[0-2])[/-](?:0?\d|[12]\d|3[01])\b")
+FILEDATE_RE = re.compile(
+    r"\\(?:(?:e|g|x)?def|newcommand\*?)\s*\\(?:filedate|pkgdate|packagedate|[A-Za-z@]*date)\s*\{([^}]+)\}",
+    re.IGNORECASE,
+)
 _THREAD_LOCAL = threading.local()
+
+
+def extract_release_year(text: str) -> int | None:
+    """Extract release year from \\ProvidesPackage / \\ProvidesExplPackage or \\filedate."""
+    cursor = 0
+    while token := TOKEN.search(text, cursor):
+        command = token.group()
+        cursor = token.end()
+        if command == r"\iffalse":
+            cursor = skip_false_branch(text, cursor)
+        elif command in PROVIDES_COMMANDS:
+            _, after_name = read_argument(text, cursor, "{")
+            if command == r"\ProvidesExplPackage":
+                date_arg, _ = read_argument(text, after_name, "{")
+            else:
+                date_arg, _ = read_argument(text, after_name, "[")
+            if date_arg:
+                m = DATE_RE.search(date_arg)
+                if m:
+                    return int(m.group(1))
+    m = FILEDATE_RE.search(text[:4000])
+    if m:
+        dm = DATE_RE.search(m.group(1))
+        if dm:
+            return int(dm.group(1))
+    return None
 
 
 def scan_tex_source(text: str) -> tuple[set[str], set[str]]:
@@ -163,12 +197,23 @@ def _path_priority(path: str) -> int:
     return 3
 
 
-def fetch_and_scan_tlpkg(mirror_base: str, tlpkg: str) -> tuple[str, dict[str, tuple[int, set[str]]], dict[str, tuple[int, set[str], set[str]]]]:
+def fetch_and_scan_tlpkg(
+    mirror_base: str, tlpkg: str
+) -> tuple[
+    str,
+    dict[str, tuple[int, set[str]]],
+    dict[str, tuple[int, set[str], set[str]]],
+    dict[str, tuple[int, int]],
+]:
     """Download one TeX Live .tar.xz archive and scan its .sty and .cls files."""
     url = f"{mirror_base}/archive/{tlpkg}.tar.xz"
     raw = fetch_bytes(url, timeout=90)
     stys: dict[str, tuple[int, set[str]]] = {}
     clss: dict[str, tuple[int, set[str], set[str]]] = {}
+    sty_years: dict[str, tuple[int, int]] = {}
+    missing_year_stys: dict[str, int] = {}
+    archive_max_year: int | None = None
+    archive_max_mtime_year: int | None = None
 
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:xz") as tf:
         for member in tf.getmembers():
@@ -177,6 +222,10 @@ def fetch_and_scan_tlpkg(mirror_base: str, tlpkg: str) -> tuple[str, dict[str, t
             path = member.name
             if not any(sub in path for sub in TEX_SUBDIRS):
                 continue
+            if member.mtime and member.mtime > 0:
+                myear = datetime.fromtimestamp(member.mtime, tz=timezone.utc).year
+                if 1985 <= myear <= 2035:
+                    archive_max_mtime_year = max(archive_max_mtime_year or 0, myear)
             fn = path.rsplit("/", 1)[-1]
             if not (fn.endswith(".sty") or fn.endswith(".cls")):
                 continue
@@ -186,12 +235,23 @@ def fetch_and_scan_tlpkg(mirror_base: str, tlpkg: str) -> tuple[str, dict[str, t
             content = decode(extracted.read())
             prio = _path_priority(path)
             pkgs, cls_loads = scan_tex_source(content)
+            year = extract_release_year(content)
+            if year is not None:
+                archive_max_year = max(archive_max_year or 0, year)
             if fn.endswith(".sty"):
                 stem = fn[:-4]
                 pkgs.discard(stem)
                 prev = stys.get(stem)
                 if prev is None or prio < prev[0]:
                     stys[stem] = (prio, pkgs)
+                if year is not None:
+                    prev_y = sty_years.get(stem)
+                    if prev_y is None or prio < prev_y[0]:
+                        sty_years[stem] = (prio, year)
+                else:
+                    prev_m = missing_year_stys.get(stem)
+                    if prev_m is None or prio < prev_m:
+                        missing_year_stys[stem] = prio
             else:
                 stem = fn[:-4]
                 cls_loads.discard(stem)
@@ -199,7 +259,13 @@ def fetch_and_scan_tlpkg(mirror_base: str, tlpkg: str) -> tuple[str, dict[str, t
                 if prev is None or prio < prev[0]:
                     clss[stem] = (prio, pkgs, cls_loads)
 
-    return tlpkg, stys, clss
+    fallback_year = archive_max_year or archive_max_mtime_year
+    if fallback_year is not None:
+        for stem, prio in missing_year_stys.items():
+            if stem not in sty_years:
+                sty_years[stem] = (prio, fallback_year)
+
+    return tlpkg, stys, clss, sty_years
 
 
 def build_package_deps(
@@ -235,6 +301,7 @@ def build_package_deps(
     fetched: set[str] = set()
     all_stys: dict[str, tuple[int, set[str]]] = {}
     all_clss: dict[str, tuple[int, set[str], set[str]]] = {}
+    all_years: dict[str, tuple[int, int]] = {}
     errors: list[str] = []
 
     round_num = 0
@@ -255,7 +322,7 @@ def build_package_deps(
                 tn = futures[fut]
                 done += 1
                 try:
-                    _, stys, clss = fut.result()
+                    _, stys, clss, sty_years = fut.result()
                 except Exception as exc:
                     errors.append(f"{tn}: {exc}")
                     continue
@@ -270,6 +337,10 @@ def build_package_deps(
                         all_clss[stem] = (prio, pkgs, cls_loads)
                     next_pkgs.update(pkgs)
                     next_clss.update(cls_loads)
+                for stem, (prio, year) in sty_years.items():
+                    prev_y = all_years.get(stem)
+                    if prev_y is None or prio < prev_y[0]:
+                        all_years[stem] = (prio, year)
                 if done % 250 == 0 or done == len(batch):
                     print(f"  scanned {done}/{len(batch)} archives", flush=True)
 
@@ -296,6 +367,7 @@ def build_package_deps(
         for stem, (_, pkgs, cls_loads) in sorted(all_clss.items())
         if pkgs or cls_loads
     }
+    years_out = {stem: year for stem, (_, year) in sorted(all_years.items())}
 
     payload = {
         "texlive_release": release,
@@ -303,11 +375,12 @@ def build_package_deps(
         "scanned_archives": len(fetched) - len(errors),
         "packages": packages_out,
         "classes": classes_out,
+        "package_years": years_out,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
-        f"Wrote {output_path} ({len(packages_out)} packages with deps, {len(classes_out)} classes with deps, {len(errors)} errors)",
+        f"Wrote {output_path} ({len(packages_out)} packages with deps, {len(classes_out)} classes with deps, {len(years_out)} package years, {len(errors)} errors)",
         flush=True,
     )
     if errors:

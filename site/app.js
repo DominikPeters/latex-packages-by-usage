@@ -22,6 +22,7 @@
     categoriesById: new Map(),
     kindsById: new Map(),
     kindsByPackage: new Map(),
+    packageYears: new Map(),
     categoryCache: new Map(), // "dir:|rec:" + catId -> { rows, byPkg, stride }
     loadSeq: 0,
 
@@ -46,7 +47,6 @@
   };
 
   const els = {
-    corpusSummary: document.getElementById("corpus-summary"),
     categorySelect: document.getElementById("category-select"),
     kindControl: document.getElementById("kind-control"),
     kindSelect: document.getElementById("kind-select"),
@@ -60,11 +60,11 @@
     modeDirect: document.getElementById("mode-direct"),
     modeRecursive: document.getElementById("mode-recursive"),
     excludeBundled: document.getElementById("exclude-bundled"),
+    sliceCount: document.getElementById("slice-count"),
+    downloadCsv: document.getElementById("download-csv"),
     recursiveFooterNote: document.getElementById("recursive-footer-note"),
 
-    trendEmpty: document.getElementById("trend-empty"),
-    trendExamples: document.getElementById("trend-examples"),
-    trendActive: document.getElementById("trend-active"),
+    trendSection: document.getElementById("trend-section"),
     trendLegend: document.getElementById("trend-legend"),
     metricPercent: document.getElementById("metric-percent"),
     metricCount: document.getElementById("metric-count"),
@@ -77,9 +77,6 @@
     chartTooltip: document.getElementById("chart-tooltip"),
     trendNote: document.getElementById("trend-note"),
 
-    sliceSummary: document.getElementById("slice-summary"),
-    loadingIndicator: document.getElementById("loading-indicator"),
-    downloadCsv: document.getElementById("download-csv"),
     tbody: document.getElementById("rankings-tbody"),
     tableFooter: document.getElementById("table-footer"),
     showingCount: document.getElementById("showing-count"),
@@ -207,7 +204,7 @@
     state.trendSpan = span === "range" ? "range" : "all";
 
     const sort = params.get("sort");
-    if (["rank", "package", "papers", "percent", "bundled"].includes(sort)) {
+    if (["rank", "package", "papers", "percent", "updated"].includes(sort)) {
       state.sortKey = sort;
       state.sortDir = params.get("dir") === "desc" ? "desc" : "asc";
     }
@@ -239,19 +236,6 @@
     const meta = state.meta;
     const manifest = meta.manifest || {};
     const eligibleTotal = manifest.analysis_status_counts?.eligible ?? meta.eligible_all.reduce((a, b) => a + b, 0);
-    const distinctPkgs = manifest.distinct_packages;
-    const firstYear = meta.years[0];
-    const lastYear = meta.years[meta.years.length - 1];
-
-    const parts = [
-      `${firstYear}–${lastYear}`,
-      `${numFmt.format(eligibleTotal)} papers`,
-    ];
-    if (distinctPkgs) parts.push(`${numFmt.format(distinctPkgs)} distinct packages`);
-    if (meta.partial_year) {
-      parts.push(`${meta.partial_year} partial through ${meta.latest_submission_date}`);
-    }
-    els.corpusSummary.textContent = parts.join(" · ");
 
     // Categories
     const sel = els.categorySelect;
@@ -320,18 +304,6 @@
     } else if (els.recursiveFooterNote) {
       els.recursiveFooterNote.hidden = true;
     }
-
-    // Example trend packages
-    els.trendExamples.innerHTML = "";
-    EXAMPLE_PACKAGES.forEach((pkg, idx) => {
-      if (idx > 0) els.trendExamples.appendChild(document.createTextNode(", "));
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "example-pkg";
-      btn.textContent = pkg;
-      btn.addEventListener("click", () => togglePlotPackage(pkg));
-      els.trendExamples.appendChild(btn);
-    });
   }
 
   function syncControlInputs() {
@@ -440,8 +412,15 @@
       rows.sort((a, b) => dir * (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0));
     } else if (key === "papers" || key === "percent") {
       rows.sort((a, b) => dir * (a.papers - b.papers) || (a.pkg < b.pkg ? -1 : 1));
-    } else if (key === "bundled") {
-      rows.sort((a, b) => dir * (a.bundled - b.bundled) || (b.papers - a.papers));
+    } else if (key === "updated") {
+      rows.sort((a, b) => {
+        const ya = state.packageYears.get(a.pkg) ?? null;
+        const yb = state.packageYears.get(b.pkg) ?? null;
+        if (ya === null && yb === null) return b.papers - a.papers;
+        if (ya === null) return 1;
+        if (yb === null) return -1;
+        return dir * (ya - yb) || (b.papers - a.papers);
+      });
     }
 
     state.currentFilteredRows = rows;
@@ -459,36 +438,27 @@
     });
   }
 
+  function createChartIcon() {
+    const svg = svgEl("svg", {
+      viewBox: "0 0 14 14",
+      width: 12,
+      height: 12,
+      "aria-hidden": "true",
+    });
+    svg.appendChild(svgEl("path", {
+      d: "M1.5 11.5h11M2.5 9.5l3-3.5 2.5 2 3.5-5",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": 1.4,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }));
+    return svg;
+  }
+
   function renderTable() {
     const rows = state.currentFilteredRows;
-    const totalAll = state.currentAllRows.length;
-    const catLabel = state.category || "All categories";
-    const yearLabel = state.startYear === state.endYear
-      ? String(state.startYear)
-      : `${state.startYear}–${state.endYear}`;
-
-    const summaryParts = [
-      yearLabel,
-      catLabel,
-      `${numFmt.format(state.currentEligible)} papers`,
-    ];
-    if (state.kind) {
-      summaryParts.push(state.kindsById.get(state.kind), `${numFmt.format(rows.length)} packages`);
-    } else if (state.search.trim()) {
-      summaryParts.push(`${numFmt.format(rows.length)} of ${numFmt.format(totalAll)} packages`);
-    } else {
-      summaryParts.push(`${numFmt.format(totalAll)} packages`);
-    }
-    if (state.recursive) {
-      summaryParts.push("recursive");
-    }
-    if (state.excludeBundled) {
-      summaryParts.push("excluding bundled .sty");
-    }
-    if (state.meta.partial_year && state.endYear >= state.meta.partial_year) {
-      summaryParts.push(`*${state.meta.partial_year} partial`);
-    }
-    els.sliceSummary.textContent = summaryParts.join(" · ");
+    els.sliceCount.textContent = `${numFmt.format(state.currentEligible)} papers`;
     els.downloadCsv.disabled = rows.length === 0;
 
     renderSortArrows();
@@ -502,7 +472,7 @@
     if (rows.length === 0) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 6;
+      td.colSpan = 5;
       td.className = "empty-cell";
       td.textContent = state.search.trim()
         ? `No packages matching "${state.search.trim()}" in this slice.`
@@ -522,33 +492,40 @@
         if (color) tr.className = "is-plotted";
         tr.dataset.pkg = r.pkg;
 
-        // Plot indicator cell
-        const tdPlot = document.createElement("td");
-        tdPlot.className = "plot-cell";
-        const dot = document.createElement("span");
-        dot.className = "plot-dot";
-        if (color) {
-          dot.style.background = color;
-          dot.style.borderColor = color;
-        }
-        tdPlot.appendChild(dot);
-        tr.appendChild(tdPlot);
-
         // Rank
         const tdRank = document.createElement("td");
         tdRank.className = "col-rank num";
         tdRank.textContent = numFmt.format(r.rank);
         tr.appendChild(tdRank);
 
-        // Package name + subtle CTAN link
+        // Package name + inline plotted dot + hover Chart & CTAN actions
         const tdPkg = document.createElement("td");
         tdPkg.className = "col-pkg";
         const pkgWrap = document.createElement("div");
         pkgWrap.className = "pkg-cell";
+
+        const pkgMain = document.createElement("span");
+        pkgMain.className = "pkg-main";
+        if (color) {
+          const dot = document.createElement("span");
+          dot.className = "plot-dot-inline";
+          dot.style.background = color;
+          pkgMain.appendChild(dot);
+        }
         const pkgSpan = document.createElement("span");
         pkgSpan.className = "pkg-name";
         pkgSpan.textContent = r.pkg;
-        pkgWrap.appendChild(pkgSpan);
+        pkgMain.appendChild(pkgSpan);
+        pkgWrap.appendChild(pkgMain);
+
+        const actions = document.createElement("span");
+        actions.className = "pkg-actions";
+
+        const chartHint = document.createElement("span");
+        chartHint.className = color ? "chart-hint chart-hint-remove" : "chart-hint";
+        chartHint.appendChild(createChartIcon());
+        chartHint.appendChild(document.createTextNode(color ? "Remove" : "Chart"));
+        actions.appendChild(chartHint);
 
         if (isSimplePackageName(r.pkg)) {
           const ctan = document.createElement("a");
@@ -558,8 +535,9 @@
           ctan.rel = "noopener";
           ctan.textContent = "CTAN ↗";
           ctan.addEventListener("click", (e) => e.stopPropagation());
-          pkgWrap.appendChild(ctan);
+          actions.appendChild(ctan);
         }
+        pkgWrap.appendChild(actions);
         tdPkg.appendChild(pkgWrap);
         tr.appendChild(tdPkg);
 
@@ -588,18 +566,12 @@
         tdPct.appendChild(barWrap);
         tr.appendChild(tdPct);
 
-        // Bundled .sty
-        const tdBundled = document.createElement("td");
-        tdBundled.className = "col-bundled num";
-        if (state.excludeBundled) {
-          tdBundled.textContent = "excluded";
-        } else if (r.bundled === 0) {
-          tdBundled.textContent = "—";
-        } else {
-          const bPct = (100 * r.bundled) / r.papers;
-          tdBundled.textContent = `${numFmt.format(r.bundled)} (${bPct >= 1 ? bPct.toFixed(0) : bPct.toFixed(1)}%)`;
-        }
-        tr.appendChild(tdBundled);
+        // Last updated year
+        const tdUpdated = document.createElement("td");
+        tdUpdated.className = "col-updated num";
+        const updatedYear = state.packageYears.get(r.pkg);
+        tdUpdated.textContent = updatedYear ? String(updatedYear) : "—";
+        tr.appendChild(tdUpdated);
 
         frag.appendChild(tr);
       }
@@ -701,13 +673,11 @@
 
   function renderTrend(catData) {
     if (state.plotted.length === 0) {
-      els.trendEmpty.hidden = false;
-      els.trendActive.hidden = true;
+      els.trendSection.hidden = true;
       return;
     }
 
-    els.trendEmpty.hidden = true;
-    els.trendActive.hidden = false;
+    els.trendSection.hidden = false;
 
     // Legend chips
     els.trendLegend.innerHTML = "";
@@ -1051,13 +1021,12 @@
     const seq = ++state.loadSeq;
     const cached = state.categoryCache.has(cacheKey(state.category, state.recursive));
     if (!cached) {
-      els.loadingIndicator.hidden = false;
+      els.sliceCount.textContent = "Loading…";
     }
 
     try {
       const catData = await loadCategoryData(state.category, state.recursive);
       if (seq !== state.loadSeq) return;
-      els.loadingIndicator.hidden = true;
 
       computeRankings(catData);
       applyFilterAndSort();
@@ -1065,11 +1034,11 @@
       renderTable();
     } catch (err) {
       if (seq !== state.loadSeq) return;
-      els.loadingIndicator.hidden = true;
+      els.sliceCount.textContent = "";
       els.tbody.innerHTML = "";
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 6;
+      td.colSpan = 5;
       td.className = "empty-cell";
       td.textContent = `Error loading data: ${err.message}`;
       tr.appendChild(td);
@@ -1303,19 +1272,19 @@
       }
       state.kindsById = new Map(Object.entries(state.meta.package_kinds?.kinds || {}));
       state.kindsByPackage = new Map(Object.entries(state.meta.package_kinds?.packages || {}));
+      state.packageYears = new Map(Object.entries(state.meta.package_years || {}));
 
       populateControls();
       readUrlState();
       wireEvents();
       await refreshAll(true);
     } catch (err) {
-      els.corpusSummary.textContent = `Failed to load dataset metadata: ${err.message}`;
       els.tbody.innerHTML = "";
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 6;
+      td.colSpan = 5;
       td.className = "empty-cell";
-      td.textContent = "Run `python build_site_data.py` to generate site/data/ before serving locally.";
+      td.textContent = `Failed to load dataset metadata (${err.message}). Run \`python build_site_data.py\` to generate site/data/ before serving locally.`;
       tr.appendChild(td);
       els.tbody.appendChild(tr);
     }

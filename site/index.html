@@ -11,9 +11,13 @@
     <header class="site-header">
       <div class="header-row">
         <h1><strong>LaTeX Packages by Usage</strong> <span class="title-sub">in arXiv Papers</span></h1>
-        <a class="repo-link" href="https://github.com/DominikPeters/latex-packages-by-usage" target="_blank" rel="noopener">GitHub</a>
+        <a class="repo-link" href="https://github.com/DominikPeters/latex-packages-by-usage" target="_blank" rel="noopener">
+          <svg class="github-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
       </div>
-      <p id="corpus-summary" class="corpus-summary">Loading dataset metadata…</p>
     </header>
 
     <section class="controls" aria-label="Filters">
@@ -58,8 +62,8 @@
         <div class="inline-control" id="mode-control" hidden>
           <span class="inline-label">Mode</span>
           <div class="segmented" role="group" aria-label="Counting mode">
-            <button type="button" id="mode-direct" class="seg-btn active" title="Direct \usepackage and \RequirePackage declarations only">Direct</button>
-            <button type="button" id="mode-recursive" class="seg-btn" title="Include transitive TeX Live package and document-class dependencies">Recursive</button>
+            <button type="button" id="mode-direct" class="seg-btn has-tooltip active" data-tooltip="Count only packages directly declared with \usepackage or \RequirePackage in the paper.">Direct</button>
+            <button type="button" id="mode-recursive" class="seg-btn has-tooltip" data-tooltip="Also count packages transitively loaded by declared packages and the document class (via TeX Live dependencies).">Recursive</button>
           </div>
         </div>
 
@@ -67,16 +71,16 @@
           <input id="exclude-bundled" type="checkbox">
           <span>Exclude bundled <code>.sty</code></span>
         </label>
+
+        <div class="controls-actions">
+          <span id="slice-count" class="slice-count"></span>
+          <button type="button" id="download-csv" class="btn" disabled>Download CSV</button>
+        </div>
       </div>
     </section>
 
-    <section id="trend-section" class="trend-section" aria-label="Yearly usage trends">
-      <div id="trend-empty" class="trend-empty">
-        <span>Yearly trend: click any package in the table to compare usage over time (e.g.</span>
-        <span id="trend-examples" class="trend-examples"></span><span>).</span>
-      </div>
-
-      <div id="trend-active" class="trend-active" hidden>
+    <section id="trend-section" class="trend-section" aria-label="Yearly usage trends" hidden>
+      <div class="trend-active">
         <div class="trend-header">
           <div id="trend-legend" class="trend-legend"></div>
           <div class="trend-controls">
@@ -101,19 +105,10 @@
     </section>
 
     <section class="table-section" aria-label="Package rankings">
-      <div class="table-toolbar">
-        <div id="slice-summary" class="slice-summary">Loading…</div>
-        <div class="toolbar-actions">
-          <span id="loading-indicator" class="loading-indicator" hidden>Loading category…</span>
-          <button type="button" id="download-csv" class="btn" disabled>Download CSV</button>
-        </div>
-      </div>
-
       <div class="table-wrap">
         <table id="rankings-table" class="rankings-table">
           <thead>
             <tr>
-              <th class="col-plot" title="Toggle package in trend chart">Plot</th>
               <th class="col-rank num">
                 <button type="button" class="sort-btn" data-sort="rank">Rank <span class="sort-arrow"></span></button>
               </th>
@@ -126,13 +121,13 @@
               <th class="col-pct num">
                 <button type="button" class="sort-btn" data-sort="percent">% of papers <span class="sort-arrow"></span></button>
               </th>
-              <th class="col-bundled num">
-                <button type="button" class="sort-btn" data-sort="bundled">Bundled <code>.sty</code> <span class="sort-arrow"></span></button>
+              <th class="col-updated num">
+                <button type="button" class="sort-btn" data-sort="updated" title="Year the package was last updated in TeX Live">Updated <span class="sort-arrow"></span></button>
               </th>
             </tr>
           </thead>
           <tbody id="rankings-tbody">
-            <tr><td colspan="6" class="empty-cell">Loading data…</td></tr>
+            <tr><td colspan="5" class="empty-cell">Loading data…</td></tr>
           </tbody>
         </table>
       </div>
@@ -150,7 +145,7 @@
       <p>
         Counts direct, literal <code>\usepackage</code> and <code>\RequirePackage</code> declarations in the preamble before <code>\begin{document}</code> (following local <code>\input</code>/<code>\include</code>).
         Paper totals cover arXiv submissions with parseable LaTeX source (excluding non-LaTeX submissions, PDF wrappers, withdrawals, and ambiguous multi-file sources).
-        Years use the first submission date in arXiv metadata; source comes from the pinned snapshot and may reflect later revisions.
+        Years use the first submission date in arXiv metadata; source comes from the pinned snapshot and may reflect later revisions (2026 is partial through August 2026).
         <strong>Bundled <code>.sty</code></strong> indicates the submission included a matching <code>.sty</code> file; excluding bundled declarations keeps the same paper denominator.
         <span id="recursive-footer-note"><strong>Recursive</strong> mode expands each paper's direct packages and document class through a static TeX Live dependency graph (unconditional loads from a single TeX Live snapshot; excludes runtime/option-gated loads and bundled <code>.sty</code> internals).</span>
         See the <a href="https://github.com/DominikPeters/latex-packages-by-usage#readme" target="_blank" rel="noopener">README</a> for full methodology and CLI usage.
