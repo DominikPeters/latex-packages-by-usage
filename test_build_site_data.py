@@ -49,6 +49,13 @@ class BuildSiteDataTest(unittest.TestCase):
             }), data / "paper_packages.parquet")
 
             (data / "manifest.json").write_text(json.dumps({"papers": 6}), encoding="utf-8")
+            package_kinds = {
+                "kinds": {"graphics": "Graphics", "math": "Mathematics"},
+                "packages": {"graphicx": ["graphics"], "tikz": ["graphics", "math"]},
+            }
+            (data / "package_kinds.json").write_text(
+                json.dumps({**package_kinds, "unsure": {"amsmath": "Fixture"}}), encoding="utf-8"
+            )
 
             build_site_data(data, out)
 
@@ -58,6 +65,7 @@ class BuildSiteDataTest(unittest.TestCase):
             self.assertEqual(meta["default_start_year"], 2023)
             self.assertEqual(meta["default_end_year"], 2025)
             self.assertEqual(meta["partial_year"], 2026)
+            self.assertEqual(meta["package_kinds"], package_kinds)
 
             cats_by_id = {c["id"]: c for c in meta["categories"]}
             # astro-ph field aggregates both bare 'astro-ph' (2022) and 'astro-ph.GA' (2023)

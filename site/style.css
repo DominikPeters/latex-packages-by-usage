@@ -117,6 +117,14 @@ a:hover {
   flex: 1 1 220px;
 }
 
+.control-kind {
+  min-width: 155px;
+}
+
+.control-kind[hidden] {
+  display: none;
+}
+
 .control-search {
   min-width: 200px;
   flex: 1 1 220px;

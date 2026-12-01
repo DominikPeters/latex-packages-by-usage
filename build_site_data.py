@@ -91,6 +91,16 @@ def build_site_data(data_dir: Path, output_dir: Path, deps_path: Path | None = N
     manifest_path = data_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
 
+    kinds_path = data_dir / "package_kinds.json"
+    package_kinds = None
+    if kinds_path.exists():
+        kind_data = json.loads(kinds_path.read_text(encoding="utf-8"))
+        kinds, packages = kind_data["kinds"], kind_data["packages"]
+        for package, tags in packages.items():
+            if not tags or len(set(tags)) != len(tags) or any(tag not in kinds for tag in tags):
+                raise ValueError(f"Invalid kind tags for {package} in {kinds_path}")
+        package_kinds = {"kinds": kinds, "packages": packages}
+
     resolved_deps_path = deps_path if deps_path is not None else (data_dir / "package_deps.json")
     deps = load_deps(resolved_deps_path) if resolved_deps_path.exists() else None
 
@@ -246,6 +256,7 @@ def build_site_data(data_dir: Path, output_dir: Path, deps_path: Path | None = N
         "partial_year": latest_year if is_partial_latest else None,
         "manifest": manifest,
         "deps": deps_meta,
+        "package_kinds": package_kinds,
         "eligible_all": eligible_all,
         "categories": categories_meta,
     }
@@ -265,7 +276,7 @@ def main() -> None:
         "--data",
         type=Path,
         default=Path("data"),
-        help="Directory holding papers.parquet, paper_packages.parquet, manifest.json, and optional package_deps.json",
+        help="Directory holding the Parquet tables, manifest, and optional package dependency and kind data",
     )
     parser.add_argument(
         "--deps",

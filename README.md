@@ -31,8 +31,8 @@ cohort unless the year range is narrowed.
 
 ### Web browser (GitHub Pages)
 
-The static browser in `site/` supports filtering by category, year range,
-direct vs. recursive mode, and bundled `.sty` exclusion, plotting yearly
+The static browser in `site/` supports filtering by arXiv category, package kind,
+year range, direct vs. recursive mode, and bundled `.sty` exclusion, plotting yearly
 package trends, and downloading CSV. `.github/workflows/pages.yml` builds the
 pre-aggregated JSON files from `data/` and deploys `site/` to GitHub Pages. To
 preview locally:
@@ -42,6 +42,18 @@ python build_site_data.py
 python -m http.server -d site
 ```
 
+**Package kind** uses the curated tags in
+[`data/package_kinds.json`](data/package_kinds.json). The reviewed set covers
+the 1,000 most-declared package names in 2023–2025 and eight additional names
+from the original all-time shortlist. The Luna agents used CTAN descriptions
+and TeX Live file ownership. Each package can have up to two tags. Unclassified
+names remain visible under **All kinds**.
+
+Select **Fonts** for packages that provide or select named typefaces, including
+math typefaces. **Font tools** covers general selection, font encoding, and
+typography tools. **Symbols** covers packages that supply additional glyphs
+and specialist alphabets. Open either ranking directly with `?kind=fonts`
+or `?kind=symbols`.
 
 ### Rebuild the tables
 

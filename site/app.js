@@ -20,10 +20,13 @@
   const state = {
     meta: null,
     categoriesById: new Map(),
+    kindsById: new Map(),
+    kindsByPackage: new Map(),
     categoryCache: new Map(), // "dir:|rec:" + catId -> { rows, byPkg, stride }
     loadSeq: 0,
 
     category: "",
+    kind: "",
     startYear: 2023,
     endYear: 2025,
     recursive: false,
@@ -45,6 +48,8 @@
   const els = {
     corpusSummary: document.getElementById("corpus-summary"),
     categorySelect: document.getElementById("category-select"),
+    kindControl: document.getElementById("kind-control"),
+    kindSelect: document.getElementById("kind-select"),
     startYear: document.getElementById("start-year"),
     endYear: document.getElementById("end-year"),
     presetDefault: document.getElementById("preset-default"),
@@ -163,6 +168,8 @@
 
     const cat = params.get("cat") || "";
     state.category = cat && state.categoriesById.has(cat) ? cat : "";
+    const kind = params.get("kind") || "";
+    state.kind = state.kindsById.has(kind) ? kind : "";
 
     const startParam = Number.parseInt(params.get("start"), 10);
     const endParam = Number.parseInt(params.get("end"), 10);
@@ -210,6 +217,7 @@
     const meta = state.meta;
     const params = new URLSearchParams();
     if (state.category) params.set("cat", state.category);
+    if (state.kind) params.set("kind", state.kind);
     if (state.startYear !== meta.default_start_year) params.set("start", String(state.startYear));
     if (state.endYear !== meta.default_end_year) params.set("end", String(state.endYear));
     if (state.recursive) params.set("mode", "recursive");
@@ -274,6 +282,14 @@
     }
     sel.disabled = false;
 
+    for (const [id, label] of state.kindsById) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = label;
+      els.kindSelect.appendChild(option);
+    }
+    els.kindControl.hidden = state.kindsById.size === 0;
+
     // Years
     els.startYear.innerHTML = "";
     els.endYear.innerHTML = "";
@@ -320,6 +336,7 @@
 
   function syncControlInputs() {
     els.categorySelect.value = state.category;
+    els.kindSelect.value = state.kind;
     els.startYear.value = String(state.startYear);
     els.endYear.value = String(state.endYear);
     els.excludeBundled.checked = state.excludeBundled;
@@ -405,11 +422,13 @@
 
   function applyFilterAndSort() {
     const q = state.search.trim().toLowerCase();
-    let rows = state.currentAllRows;
+    let rows = state.kind
+      ? state.currentAllRows
+          .filter((r) => state.kindsByPackage.get(r.pkg)?.includes(state.kind))
+          .map((r, index) => ({ ...r, rank: index + 1 }))
+      : state.currentAllRows.slice();
     if (q) {
       rows = rows.filter((r) => r.pkg.toLowerCase().includes(q));
-    } else {
-      rows = rows.slice();
     }
 
     const dir = state.sortDir === "asc" ? 1 : -1;
@@ -453,7 +472,9 @@
       catLabel,
       `${numFmt.format(state.currentEligible)} papers`,
     ];
-    if (state.search.trim()) {
+    if (state.kind) {
+      summaryParts.push(state.kindsById.get(state.kind), `${numFmt.format(rows.length)} packages`);
+    } else if (state.search.trim()) {
       summaryParts.push(`${numFmt.format(rows.length)} of ${numFmt.format(totalAll)} packages`);
     } else {
       summaryParts.push(`${numFmt.format(totalAll)} packages`);
@@ -485,7 +506,9 @@
       td.className = "empty-cell";
       td.textContent = state.search.trim()
         ? `No packages matching "${state.search.trim()}" in this slice.`
-        : "No package declarations in this slice.";
+        : state.kind
+          ? `No packages tagged ${state.kindsById.get(state.kind)} in this slice.`
+          : "No package declarations in this slice.";
       tr.appendChild(td);
       frag.appendChild(tr);
     } else {
@@ -1060,6 +1083,14 @@
       refreshAll(true);
     });
 
+    els.kindSelect.addEventListener("change", () => {
+      state.kind = els.kindSelect.value;
+      state.limit = PAGE_STEP;
+      syncUrlState();
+      applyFilterAndSort();
+      renderTable();
+    });
+
     els.startYear.addEventListener("change", () => {
       const y = Number.parseInt(els.startYear.value, 10);
       state.startYear = y;
@@ -1207,7 +1238,8 @@
     els.downloadCsv.addEventListener("click", () => {
       const catSlug = state.category || "all";
       const modeSlug = state.recursive ? "-recursive" : "";
-      const filename = `latex-packages${modeSlug}-${catSlug}-${state.startYear}-${state.endYear}.csv`;
+      const kindSlug = state.kind ? `-${state.kind}` : "";
+      const filename = `latex-packages${modeSlug}-${catSlug}${kindSlug}-${state.startYear}-${state.endYear}.csv`;
       const rows = state.currentFilteredRows.map((r) => [
         r.pkg,
         r.papers,
@@ -1269,6 +1301,8 @@
       for (const c of state.meta.categories) {
         state.categoriesById.set(c.id, c);
       }
+      state.kindsById = new Map(Object.entries(state.meta.package_kinds?.kinds || {}));
+      state.kindsByPackage = new Map(Object.entries(state.meta.package_kinds?.packages || {}));
 
       populateControls();
       readUrlState();
