@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaTeX Packages by Usage in arXiv Papers</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="header-row">
+        <h1><strong>LaTeX Packages by Usage</strong> <span class="title-sub">in arXiv Papers</span></h1>
+        <a class="repo-link" href="https://github.com/DominikPeters/latex-packages-by-usage" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <p id="corpus-summary" class="corpus-summary">Loading dataset metadata…</p>
+    </header>
+
+    <section class="controls" aria-label="Filters">
+      <div class="control-group control-category">
+        <label for="category-select">Category</label>
+        <select id="category-select" disabled>
+          <option value="">All categories</option>
+        </select>
+      </div>
+
+      <div class="control-group control-years">
+        <label for="start-year">Years</label>
+        <div class="year-inputs">
+          <select id="start-year" aria-label="Start year" disabled></select>
+          <span class="year-sep">–</span>
+          <select id="end-year" aria-label="End year" disabled></select>
+          <span class="year-presets">
+            <button type="button" class="link-btn" id="preset-default">2023–2025</button>
+            <button type="button" class="link-btn" id="preset-all">All</button>
+            <button type="button" class="link-btn" id="preset-latest">2025</button>
+          </span>
+        </div>
+      </div>
+
+      <div class="control-group control-search">
+        <label for="search-input">Search package</label>
+        <input id="search-input" type="search" placeholder="e.g. tikz, booktabs, hyperref" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="control-group control-mode" id="mode-control" hidden>
+        <label>Mode</label>
+        <div class="segmented" role="group" aria-label="Counting mode">
+          <button type="button" id="mode-direct" class="seg-btn active" title="Direct \usepackage and \RequirePackage declarations only">Direct</button>
+          <button type="button" id="mode-recursive" class="seg-btn" title="Include transitive TeX Live package and document-class dependencies">Recursive</button>
+        </div>
+      </div>
+
+      <div class="control-group control-checkbox">
+        <label class="checkbox-label">
+          <input id="exclude-bundled" type="checkbox">
+          <span>Exclude bundled <code>.sty</code></span>
+        </label>
+      </div>
+    </section>
+
+    <section id="trend-section" class="trend-section" aria-label="Yearly usage trends">
+      <div id="trend-empty" class="trend-empty">
+        <span>Yearly trend: click any package in the table to compare usage over time (e.g.</span>
+        <span id="trend-examples" class="trend-examples"></span><span>).</span>
+      </div>
+
+      <div id="trend-active" class="trend-active" hidden>
+        <div class="trend-header">
+          <div id="trend-legend" class="trend-legend"></div>
+          <div class="trend-controls">
+            <div class="segmented" role="group" aria-label="Trend metric">
+              <button type="button" id="metric-percent" class="seg-btn active">% of papers</button>
+              <button type="button" id="metric-count" class="seg-btn">Paper count</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Trend year span">
+              <button type="button" id="span-all" class="seg-btn active">All years</button>
+              <button type="button" id="span-range" class="seg-btn">Selected years</button>
+            </div>
+            <button type="button" id="download-trend-csv" class="btn">Trend CSV</button>
+            <button type="button" id="clear-trend" class="btn">Clear</button>
+          </div>
+        </div>
+        <div id="chart-wrap" class="chart-wrap">
+          <svg id="trend-svg" class="trend-svg" role="img" aria-label="Yearly package usage chart"></svg>
+          <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+        </div>
+        <div id="trend-note" class="trend-note"></div>
+      </div>
+    </section>
+
+    <section class="table-section" aria-label="Package rankings">
+      <div class="table-toolbar">
+        <div id="slice-summary" class="slice-summary">Loading…</div>
+        <div class="toolbar-actions">
+          <span id="loading-indicator" class="loading-indicator" hidden>Loading category…</span>
+          <button type="button" id="download-csv" class="btn" disabled>Download CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="rankings-table" class="rankings-table">
+          <thead>
+            <tr>
+              <th class="col-plot" title="Toggle package in trend chart">Plot</th>
+              <th class="col-rank num">
+                <button type="button" class="sort-btn" data-sort="rank">Rank <span class="sort-arrow"></span></button>
+              </th>
+              <th class="col-pkg">
+                <button type="button" class="sort-btn" data-sort="package">Package <span class="sort-arrow"></span></button>
+              </th>
+              <th class="col-papers num">
+                <button type="button" class="sort-btn" data-sort="papers">Papers <span class="sort-arrow"></span></button>
+              </th>
+              <th class="col-pct num">
+                <button type="button" class="sort-btn" data-sort="percent">% of papers <span class="sort-arrow"></span></button>
+              </th>
+              <th class="col-bundled num">
+                <button type="button" class="sort-btn" data-sort="bundled">Bundled <code>.sty</code> <span class="sort-arrow"></span></button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="rankings-tbody">
+            <tr><td colspan="6" class="empty-cell">Loading data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="table-footer" class="table-footer" hidden>
+        <span id="showing-count" class="showing-count"></span>
+        <div class="pagination-actions">
+          <button type="button" id="show-more-btn" class="btn">Show 100 more</button>
+          <button type="button" id="show-1000-btn" class="btn">Show 1,000</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>
+        Counts direct, literal <code>\usepackage</code> and <code>\RequirePackage</code> declarations in the preamble before <code>\begin{document}</code> (following local <code>\input</code>/<code>\include</code>).
+        Paper totals cover arXiv submissions with parseable LaTeX source (excluding non-LaTeX submissions, PDF wrappers, withdrawals, and ambiguous multi-file sources).
+        Years use the first submission date in arXiv metadata; source comes from the pinned snapshot and may reflect later revisions.
+        <strong>Bundled <code>.sty</code></strong> indicates the submission included a matching <code>.sty</code> file; excluding bundled declarations keeps the same paper denominator.
+        <span id="recursive-footer-note"><strong>Recursive</strong> mode expands each paper's direct packages and document class through a static TeX Live dependency graph (unconditional loads from a single TeX Live snapshot; excludes runtime/option-gated loads and bundled <code>.sty</code> internals).</span>
+        See the <a href="https://github.com/DominikPeters/latex-packages-by-usage#readme" target="_blank" rel="noopener">README</a> for full methodology and CLI usage.
+      </p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

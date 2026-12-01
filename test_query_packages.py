@@ -53,6 +53,50 @@ class PackageQueriesTest(unittest.TestCase):
                 "tikz,2026,0,0,1,0.0",
             ])
 
+    def test_recursive_ranking_and_deduplication(self):
+        import json
+
+        with TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            pq.write_table(pa.table({
+                "paper_id": ["p1", "p2"],
+                "first_submission_date": [date(2024, 1, 1), date(2024, 2, 1)],
+                "primary_category": ["math.CO", "cs.CV"],
+                "document_class": ["amsart", "article"],
+                "analysis_status": ["eligible", "eligible"],
+            }), data / "papers.parquet")
+            pq.write_table(pa.table({
+                "paper_id": ["p1", "p2", "p2"],
+                "package": ["mathtools", "mathtools", "amsmath"],
+                "bundled_sty": [False, False, False],
+            }), data / "paper_packages.parquet")
+            (data / "package_deps.json").write_text(json.dumps({
+                "texlive_release": "2026",
+                "packages": {
+                    "mathtools": ["amsmath", "calc"],
+                    "amsmath": ["amstext"],
+                },
+                "classes": {
+                    "amsart": {"packages": ["amsmath", "amsfonts"], "classes": []},
+                },
+            }), encoding="utf-8")
+
+            args = SimpleNamespace(
+                data=data, all_years=True, start_year=None, end_year=None, by_year=False,
+                limit=100, package=[], category=None, exclude_bundled=False, recursive=True,
+            )
+            result = io.StringIO()
+            query(args, result)
+            # p1 has mathtools -> amsmath -> amstext, calc + amsart -> amsmath, amsfonts (deduplicated)
+            # p2 has mathtools + amsmath -> amstext, calc (deduplicated)
+            self.assertEqual(result.getvalue().splitlines()[1:], [
+                "amsmath,2,0,2,100.0",
+                "amstext,2,0,2,100.0",
+                "calc,2,0,2,100.0",
+                "mathtools,2,0,2,100.0",
+                "amsfonts,1,0,2,50.0",
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()

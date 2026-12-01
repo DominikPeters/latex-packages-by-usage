@@ -13,17 +13,35 @@ python query_packages.py --limit 20
 python query_packages.py --all-years --category math
 python query_packages.py --by-year --category cs.CV --package graphicx --package tikz
 python query_packages.py --category cs --exclude-bundled
+python query_packages.py --recursive --limit 20
 ```
 
 The CLI produces CSV. `--category` accepts a broad field or an exact primary
 category. `--exclude-bundled` counts declarations without a matching
-submitted style file and retains the same eligible-paper denominator. The
-yearly view includes the partial 2026 cohort unless the year range is narrowed.
+submitted style file and retains the same eligible-paper denominator.
+`--recursive` expands each paper's direct packages and `document_class` through
+the static TeX Live dependency graph in `data/package_deps.json` (rebuilt via
+`python build_package_deps.py`). The yearly view includes the partial 2026
+cohort unless the year range is narrowed.
 
 | File | One row per | Columns |
 |---|---|---|
 | `data/papers.parquet` | arXiv metadata record | `paper_id`, `first_submission_date`, `primary_category`, `document_class`, `analysis_status`, `unresolved_inputs` |
 | `data/paper_packages.parquet` | paper and declared package | `paper_id`, `package`, `bundled_sty` |
+
+### Web browser (GitHub Pages)
+
+The static browser in `site/` supports filtering by category, year range,
+direct vs. recursive mode, and bundled `.sty` exclusion, plotting yearly
+package trends, and downloading CSV. `.github/workflows/pages.yml` builds the
+pre-aggregated JSON files from `data/` and deploys `site/` to GitHub Pages. To
+preview locally:
+
+```sh
+python build_site_data.py
+python -m http.server -d site
+```
+
 
 ### Rebuild the tables
 
