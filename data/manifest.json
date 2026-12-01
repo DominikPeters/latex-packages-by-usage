@@ -1,0 +1,18 @@
+{
+  "dataset": "secemp9/arxiv-complete",
+  "dataset_revision": "cee894837962fede5612cccf2a4c7cacf49b4c3a",
+  "scan_version": 1,
+  "papers": 3148796,
+  "paper_package_pairs": 29678314,
+  "distinct_packages": 27511,
+  "analysis_status_counts": {
+    "eligible": 2782301,
+    "no_document_boundary": 29244,
+    "no_latex_source": 288510,
+    "no_tex_document": 4059,
+    "pdf_wrapper": 3197,
+    "unresolved_main_file": 28232,
+    "withdrawal_stub": 13253
+  },
+  "eligible_papers_with_unresolved_inputs": 58419
+}

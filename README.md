@@ -79,7 +79,7 @@ commands download about 1.7 GB from the
 
 ```sh
 python -m pip install pyarrow
-python -B -m unittest -v
+python -B -m unittest -v test_validate_sample
 
 work_dir=$(mktemp -d)
 snapshot=https://huggingface.co/datasets/secemp9/arxiv-complete/resolve/cee894837962fede5612cccf2a4c7cacf49b4c3a
