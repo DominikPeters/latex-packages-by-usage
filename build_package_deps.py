@@ -204,6 +204,7 @@ def fetch_and_scan_tlpkg(
     dict[str, tuple[int, set[str]]],
     dict[str, tuple[int, set[str], set[str]]],
     dict[str, tuple[int, int]],
+    dict[str, tuple[int, str, int, str]],
 ]:
     """Download one TeX Live .tar.xz archive and scan its .sty and .cls files."""
     url = f"{mirror_base}/archive/{tlpkg}.tar.xz"
@@ -212,8 +213,10 @@ def fetch_and_scan_tlpkg(
     clss: dict[str, tuple[int, set[str], set[str]]] = {}
     sty_years: dict[str, tuple[int, int]] = {}
     missing_year_stys: dict[str, int] = {}
+    fallbacks: dict[str, tuple[int, str, int, str]] = {}
     archive_max_year: int | None = None
     archive_max_mtime_year: int | None = None
+    aux_members: list[tarfile.TarInfo] = []
 
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:xz") as tf:
         for member in tf.getmembers():
@@ -228,6 +231,8 @@ def fetch_and_scan_tlpkg(
                     archive_max_mtime_year = max(archive_max_mtime_year or 0, myear)
             fn = path.rsplit("/", 1)[-1]
             if not (fn.endswith(".sty") or fn.endswith(".cls")):
+                if fn.endswith((".tex", ".def")):
+                    aux_members.append(member)
                 continue
             extracted = tf.extractfile(member)
             if extracted is None:
@@ -259,13 +264,32 @@ def fetch_and_scan_tlpkg(
                 if prev is None or prio < prev[0]:
                     clss[stem] = (prio, pkgs, cls_loads)
 
-    fallback_year = archive_max_year or archive_max_mtime_year
+        if missing_year_stys:
+            for member in aux_members:
+                extracted = tf.extractfile(member)
+                if extracted is None:
+                    continue
+                year = extract_release_year(decode(extracted.read()))
+                if year is not None:
+                    archive_max_year = max(archive_max_year or 0, year)
+
+    if archive_max_year is not None:
+        fallback_year = archive_max_year
+        fallback_kind = "archive_date"
+    elif archive_max_mtime_year is not None:
+        fallback_year = archive_max_mtime_year
+        fallback_kind = "archive_mtime"
+    else:
+        fallback_year = None
+        fallback_kind = ""
+
     if fallback_year is not None:
         for stem, prio in missing_year_stys.items():
             if stem not in sty_years:
                 sty_years[stem] = (prio, fallback_year)
+                fallbacks[stem] = (prio, fallback_kind, fallback_year, tlpkg)
 
-    return tlpkg, stys, clss, sty_years
+    return tlpkg, stys, clss, sty_years, fallbacks
 
 
 def build_package_deps(
@@ -277,7 +301,8 @@ def build_package_deps(
     with duckdb.connect() as db:
         db.read_parquet(str(data_dir / "papers.parquet")).create_view("papers")
         db.read_parquet(str(data_dir / "paper_packages.parquet")).create_view("pp")
-        corpus_pkgs = {r[0] for r in db.execute("SELECT DISTINCT package FROM pp").fetchall()}
+        pkg_counts = dict(db.execute("SELECT package, count(*) FROM pp GROUP BY 1").fetchall())
+        corpus_pkgs = set(pkg_counts)
         corpus_cls = {
             r[0]
             for r in db.execute(
@@ -302,6 +327,7 @@ def build_package_deps(
     all_stys: dict[str, tuple[int, set[str]]] = {}
     all_clss: dict[str, tuple[int, set[str], set[str]]] = {}
     all_years: dict[str, tuple[int, int]] = {}
+    all_fallbacks: dict[str, tuple[int, str, int, str]] = {}
     errors: list[str] = []
 
     round_num = 0
@@ -322,7 +348,7 @@ def build_package_deps(
                 tn = futures[fut]
                 done += 1
                 try:
-                    _, stys, clss, sty_years = fut.result()
+                    _, stys, clss, sty_years, fallbacks = fut.result()
                 except Exception as exc:
                     errors.append(f"{tn}: {exc}")
                     continue
@@ -341,6 +367,10 @@ def build_package_deps(
                     prev_y = all_years.get(stem)
                     if prev_y is None or prio < prev_y[0]:
                         all_years[stem] = (prio, year)
+                        if stem in fallbacks:
+                            all_fallbacks[stem] = fallbacks[stem]
+                        else:
+                            all_fallbacks.pop(stem, None)
                 if done % 250 == 0 or done == len(batch):
                     print(f"  scanned {done}/{len(batch)} archives", flush=True)
 
@@ -380,9 +410,18 @@ def build_package_deps(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
-        f"Wrote {output_path} ({len(packages_out)} packages with deps, {len(classes_out)} classes with deps, {len(years_out)} package years, {len(errors)} errors)",
+        f"Wrote {output_path} ({len(packages_out)} packages with deps, {len(classes_out)} classes with deps, {len(years_out)} package years, {len(all_fallbacks)} fallbacks, {len(errors)} errors)",
         flush=True,
     )
+    corpus_fallbacks = [
+        (pkg_counts.get(stem, 0), stem, year, kind, tlpkg)
+        for stem, (_, kind, year, tlpkg) in all_fallbacks.items()
+        if stem in pkg_counts
+    ]
+    corpus_fallbacks.sort(key=lambda t: (-t[0], t[1]))
+    print(f"Top corpus packages using fallback release year ({len(corpus_fallbacks)} total):", flush=True)
+    for count, stem, year, kind, tlpkg in corpus_fallbacks[:50]:
+        print(f"  {stem:24s} {year}  ({kind}, tlpkg={tlpkg}, papers={count})", flush=True)
     if errors:
         print("Errors:", errors[:10], flush=True)
 
