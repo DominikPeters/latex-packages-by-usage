@@ -35,6 +35,9 @@ FILEDATE_RE = re.compile(
     r"\\(?:(?:e|g|x)?def|newcommand\*?)\s*\\(?:filedate|pkgdate|packagedate|[A-Za-z@]*date)\s*\{([^}]+)\}",
     re.IGNORECASE,
 )
+YEAR_OVERRIDES = {
+    "pgfplots": 2026,
+}
 _THREAD_LOCAL = threading.local()
 
 
@@ -398,6 +401,8 @@ def build_package_deps(
         if pkgs or cls_loads
     }
     years_out = {stem: year for stem, (_, year) in sorted(all_years.items())}
+    years_out.update(YEAR_OVERRIDES)
+    years_out = dict(sorted(years_out.items()))
 
     payload = {
         "texlive_release": release,
