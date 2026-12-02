@@ -62,7 +62,6 @@
     excludeBundled: document.getElementById("exclude-bundled"),
     sliceCount: document.getElementById("slice-count"),
     downloadCsv: document.getElementById("download-csv"),
-    recursiveFooterNote: document.getElementById("recursive-footer-note"),
 
     trendSection: document.getElementById("trend-section"),
     trendLegend: document.getElementById("trend-legend"),
@@ -229,7 +228,11 @@
     }
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.replaceState(null, "", nextUrl);
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // Ignore in sandboxed/blob contexts where History API is restricted.
+    }
   }
 
   function populateControls() {
@@ -297,12 +300,6 @@
 
     if (meta.deps) {
       els.modeControl.hidden = false;
-      if (els.recursiveFooterNote && meta.deps.texlive_release) {
-        els.recursiveFooterNote.innerHTML =
-          `<strong>Recursive</strong> mode expands each paper's direct packages and document class through a static TeX Live ${meta.deps.texlive_release} dependency graph (unconditional loads; excludes runtime/option-gated loads and bundled <code>.sty</code> internals).`;
-      }
-    } else if (els.recursiveFooterNote) {
-      els.recursiveFooterNote.hidden = true;
     }
   }
 
@@ -566,11 +563,20 @@
         tdPct.appendChild(barWrap);
         tr.appendChild(tdPct);
 
-        // Last updated year
+        // Last updated year (green for recent, amber around 2020, red for older)
         const tdUpdated = document.createElement("td");
         tdUpdated.className = "col-updated num";
         const updatedYear = state.packageYears.get(r.pkg);
-        tdUpdated.textContent = updatedYear ? String(updatedYear) : "—";
+        if (updatedYear) {
+          tdUpdated.textContent = String(updatedYear);
+          if (updatedYear >= 2025) tdUpdated.style.color = "#2e7d47";
+          else if (updatedYear >= 2023) tdUpdated.style.color = "#5c7a29";
+          else if (updatedYear >= 2020) tdUpdated.style.color = "#966d27";
+          else if (updatedYear >= 2015) tdUpdated.style.color = "#a85532";
+          else tdUpdated.style.color = "#a34242";
+        } else {
+          tdUpdated.textContent = "—";
+        }
         tr.appendChild(tdUpdated);
 
         frag.appendChild(tr);

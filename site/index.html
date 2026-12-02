@@ -143,12 +143,14 @@
 
     <footer class="site-footer">
       <p>
-        Counts direct, literal <code>\usepackage</code> and <code>\RequirePackage</code> declarations in the preamble before <code>\begin{document}</code> (following local <code>\input</code>/<code>\include</code>).
-        Paper totals cover arXiv submissions with parseable LaTeX source (excluding non-LaTeX submissions, PDF wrappers, withdrawals, and ambiguous multi-file sources).
-        Years use the first submission date in arXiv metadata; source comes from the pinned snapshot and may reflect later revisions (2026 is partial through August 2026).
-        <strong>Bundled <code>.sty</code></strong> indicates the submission included a matching <code>.sty</code> file; excluding bundled declarations keeps the same paper denominator.
-        <span id="recursive-footer-note"><strong>Recursive</strong> mode expands each paper's direct packages and document class through a static TeX Live dependency graph (unconditional loads from a single TeX Live snapshot; excludes runtime/option-gated loads and bundled <code>.sty</code> internals).</span>
-        See the <a href="https://github.com/DominikPeters/latex-packages-by-usage#readme" target="_blank" rel="noopener">README</a> for full methodology and CLI usage.
+        Built by scanning the LaTeX preambles of 2.78 million arXiv papers (1990–2026) from the
+        <a href="https://huggingface.co/datasets/secemp9/arxiv-complete" target="_blank" rel="noopener">arXiv Complete Corpus</a>
+        on Hugging Face. Click any package to plot its share over time.
+        <strong>Recursive</strong> mode adds packages loaded behind the scenes by other packages and document classes (via TeX Live 2026),
+        <strong>Exclude bundled <code>.sty</code></strong> hides custom style files and conference templates submitted with the paper,
+        and <strong>Updated</strong> shows the package's last release year in TeX Live 2026.
+        More details and the raw Parquet tables are in the
+        <a href="https://github.com/DominikPeters/latex-packages-by-usage#readme" target="_blank" rel="noopener">README</a>.
       </p>
     </footer>
   </div>
